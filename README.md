@@ -7,9 +7,6 @@ neptun: GF9EDC
 
 My project for Programming 5 is **SecondRound**, a website for second-hand auctions.
 
-- [Project](project/README.md)
-- [Presentation 01-01](presentation/01-01/README.md)
-
 ## Documentation
 
 | # | Document | What you will find |
