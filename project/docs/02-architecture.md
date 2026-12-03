@@ -2,6 +2,8 @@
 
 The auction page reads the current price and bid history from Auction over HTTP. It also opens a WebSocket connection to Notification to hear when they change.
 
+## Component view
+
 | Service | Owns | Storage |
 | --- | --- | --- |
 | User | Accounts and password hashes | `p5_user`, role `p5_user` |
@@ -30,24 +32,44 @@ flowchart TD
     A --> AD
 ```
 
-The local setup starts four separate Spring Boot processes and serves the browser client on port 8080. The three databases run on the same PostgreSQL instance and use separate accounts. See the [data model](04-data-model.md). User issues a JWT at login. Item and Auction check the token and read the user ID from it. Auction uses a separate internal credential when it asks Item to freeze a listing.
+## Local deployment
 
-## Creation workflow
+The browser opens the static client on port 8080. The Python server serves the front-end files. The JavaScript in the browser calls the Spring Boot services directly on ports 8081–8084. Each backend is a separate Java process. A single PostgreSQL instance on port 55432 hosts three databases with separate roles.
 
 ```mermaid
-stateDiagram-v2
-    [*] --> PREPARING: Save request and reserve item
-    PREPARING --> PREPARING: Retry with the same auction ID
-    PREPARING --> FAILED: Item rejects freeze
-    PREPARING --> ACTIVE: Store frozen listing details
-    ACTIVE --> ENDED: Server deadline reached
-    ENDED --> [*]
-    FAILED --> [*]
+flowchart TB
+    B["Browser on the local machine"]
+    subgraph Local["Process layout on the same machine"]
+        W["Python static server · 8080"]
+        J["Four Spring Boot processes · 8081–8084"]
+        P["PostgreSQL process · 55432"]
+        F["Static files in project/client"]
+        D["Database files in .local/postgres"]
+        W --> F
+        J -->|"Three services connect by JDBC"| P
+        P --> D
+    end
+    B -->|"Load the page"| W
+    B -->|"HTTP and WebSocket"| J
 ```
 
-Auction saves the request as `PREPARING` before it calls Item. If the call times out, a background job tries again every three seconds with the same auction ID. Item can confirm an earlier freeze for that ID. Once Item confirms, Auction copies the listing details into its own database and can serve them while Item is offline.
+See the [startup steps](06-running-and-testing.md) and [database relationships](04-data-model.md#how-the-records-are-linked).
 
-One item can have one non-failed auction. If the deadline passes while setup is pending, the recovered auction ends unsold.
+## Authentication and internal calls
+
+User issues a JWT valid for one hour. The browser keeps it in the current tab and sends it with protected HTTP requests. Item and Auction verify the token locally. Auction sends a separate internal key when it calls Item to freeze a listing or Notification to deliver an event.
+
+```mermaid
+flowchart TD
+    R["Protected HTTP request"] --> V{"Valid bearer token?"}
+    V -->|"Missing, expired or invalid"| U["401 Unauthorized"]
+    V -->|"Valid"| I["Read user ID from token subject"]
+    I --> A{"Action allowed for this user?"}
+    A -->|"No"| F["403 Forbidden"]
+    A -->|"Yes"| H["Handle the request"]
+```
+
+See the [login sequence](03-communication.md#log-in) for how the browser gets the token.
 
 ## Handling bids
 

@@ -17,6 +17,24 @@ User, Item and Auction each own a PostgreSQL database. The local setup runs all 
 - Item and Auction use a unique seller and creation key to identify retried creates. A bid is unique for its auction, bidder and idempotency key. The auction and bid version must also be unique.
 - When Auction accepts a bid, it updates the auction row, inserts the bid and writes an outbox event in one transaction. See the [bid sequence](03-communication.md#place-a-bid-and-update-the-page).
 
+The dashed arrows below show stored UUID references across databases. The solid arrow is the foreign key inside the Auction database.
+
+```mermaid
+flowchart TD
+    U["p5_user · users"]
+    I["p5_item · items"]
+    subgraph A["p5_auction"]
+        AU["auctions"]
+        BI["bids"]
+        O["outbox"]
+    end
+    AU -. "seller and leading bidder IDs" .-> U
+    BI -. "bidder ID" .-> U
+    AU -. "item ID" .-> I
+    BI -->|"auction_id foreign key"| AU
+    O -. "auction ID inside JSON payload" .-> AU
+```
+
 ## SQL migrations
 
 - [User tables](../user-service/src/main/resources/db/migration/V1__users.sql)
