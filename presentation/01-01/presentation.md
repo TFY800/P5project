@@ -5,53 +5,39 @@ A second-hand auction website
 
 TAOFUYUAN · Programming 5
 
-- A seller lists a used item and sets a starting price and an end time.
-- Buyers place bids in HUF.
-- Everyone watching the auction can see the new price without refreshing.
-
-<!-- @note -->
-> Start with two browsers. A buyer places a bid in one, and the seller sees the price change in the other. The rest of the presentation explains what happens between those two screens.
+A seller lists an item and sets an end time. Buyers bid in HUF. I'll show how one bid updates the page in another browser.
 
 ---
 
 <!--@slide Architecture-->
 # One client, four services
 
-```mermaid
-flowchart TD
-    C["Browser · 8080"]
-    U["User · 8081"]
-    I["Item · 8082"]
-    A["Auction · 8083"]
-    N["Notification · 8084"]
-    C -->|"HTTP · log in"| U
-    C -->|"HTTP · list or edit"| I
-    C -->|"HTTP · browse or bid"| A
-    C <-->|"WebSocket · auction updates"| N
-```
+| Service | What it does |
+| --- | --- |
+| User · 8081 | Registers users and gives them a JWT when they log in. |
+| Item · 8082 | Saves the seller's item and freezes it when an auction starts. |
+| Auction · 8083 | Accepts bids and decides who wins. |
+| Notification · 8084 | Tells browsers when an auction changes. |
 
-User, Item and Auction each own a PostgreSQL database. Notification keeps active subscriptions in memory.
+The browser runs on port 8080. The services run as separate Spring Boot apps. User, Item and Auction each use their own PostgreSQL database.
 
-<!-- @note -->
-> User issues login tokens. Item stores the listings. Auction decides which bids to accept and who wins. Notification tells the subscribed browsers about changes. The databases share one local PostgreSQL instance, with a separate database and account for each service that stores data. The Java services are separate Maven projects and run as separate processes.
+[Architecture diagram](../../project/docs/architecture.md)
 
 ---
 
 <!--@slide Publishing-->
-# Publishing crosses a service boundary
+# Publish an item
 
-1. The browser sends the listing to Item.
-2. The browser asks Auction to start an auction for that item.
-3. Auction saves a pending record and calls Item over HTTP to freeze the listing.
-4. After Item confirms the freeze, Auction starts the auction.
+1. The browser sends the item to Item and gets back an item ID.
+2. It sends that ID to Auction. Auction saves a pending record and asks Item to freeze the listing.
+3. When Item confirms, Auction saves a copy of the item details and opens the auction.
 
-<!-- @note -->
-> The internal endpoint is POST /internal/items/{id}/freeze. If the call times out, Auction keeps the pending record and retries with the same auction ID. Item can confirm an earlier freeze for that ID. This is why the code saves the pending record before making the network call. The auction keeps a copy of the frozen details.
+If the call times out, Auction retries with the same auction ID. Item can confirm the freeze it already did for that ID.
 
 ---
 
 <!--@slide Controller-->
-# Code · Receiving a bid
+# Receive a bid
 
 `POST /api/auctions/{id}/bids`
 
@@ -60,87 +46,71 @@ AuctionService.key(key);
 return tx.bid(id, UUID.fromString(jwt.getSubject()), key, request.amount());
 ```
 
-- The URL gives the auction ID.
-- The verified JWT gives the bidder's ID.
-- The request body gives the amount. The request header carries the retry key.
+- The URL gives the auction ID. The JSON body gives the amount.
+- Spring Security checks the JWT. Its subject is the buyer's ID.
+- The browser sends the same `Idempotency-Key` when it retries that bid.
 
-[Open AuctionController.java](../../project/auction-service/src/main/java/com/p5auction/auction/controller/AuctionController.java#L21)
-
-<!-- @note -->
-> The two statements come from the real Controller. Whitespace was adjusted for the slide. Spring MVC reads the path, the body and Idempotency-Key. Spring Security supplies the verified token. The call to tx.bid is a Java method call within the auction service.
+[AuctionController.java](../../project/auction-service/src/main/java/com/p5auction/auction/controller/AuctionController.java#L21)
 
 ---
 
 <!--@slide Transaction-->
-# Code · Accepting a bid
+# Save a bid
 
-Inside `AuctionTransactions.bid()`
+Inside `AuctionTransactions.bid()`:
 
-1. Lock the auction row. If the same bidder and key were already used for this amount, return the earlier bid.
-2. Check the deadline, the seller rule and the minimum bid.
-3. Save the bid, the new auction state and a notification record in one transaction.
+1. Lock the auction row so bids on this auction check the price one at a time.
+2. For a retry, return the saved bid if the buyer, key and amount match. For a new bid, check the deadline, buyer and minimum price.
+3. Update the price, save the bid and add an outbox event in one database transaction.
 
 ```java
 Bid bid = bids.save(new Bid(a, bidder, amount, key));
 event(a, "price_updated");
 ```
 
-[Open AuctionTransactions.java](../../project/auction-service/src/main/java/com/p5auction/auction/service/AuctionTransactions.java#L50)
-
-<!-- @note -->
-> Two bids for the same auction have to take the same lock. The second request checks the latest price when it gets the lock. event(...) saves a row in the outbox table inside the same transaction. Auction can retry sending this event later if Notification is unavailable.
+[AuctionTransactions.java](../../project/auction-service/src/main/java/com/p5auction/auction/service/AuctionTransactions.java#L50)
 
 ---
 
 <!--@slide Realtime-->
-# How the other browser gets the new price
+# Update the other browser
 
 ```mermaid
 sequenceDiagram
     participant A as Auction
     participant N as Notification
     participant V as Watching browser
-    Note over A: Bid and outbox event committed
-    A->>N: Send event over internal HTTP
+    Note over A: Bid and outbox event saved
+    A->>N: Send event over HTTP
     N-->>V: Push update over WebSocket
-    V->>A: GET current price and bid history
-    A-->>V: Return the latest auction details
+    V->>A: GET latest auction details
+    A-->>V: Return price and bids
 ```
 
-The page also reads the latest details after reconnecting.
-
-<!-- @note -->
-> Auction sends the event from a scheduled job. Notification only pushes it to browsers subscribed to this auction. The WebSocket message tells the browser something changed, and the browser reads the current price over HTTP. A ten-second HTTP check is the fallback if a push is missed.
+The browser reads the current price again after reconnecting, in case it missed a bid.
 
 ---
 
 <!--@slide Programming 5-->
-# Where this fits in Programming 5
+# Programming 5 in this project
 
-| Course topic | Where to see it in SecondRound |
+| Topic | Example |
 | --- | --- |
-| Architecture views and microservices · Ch. 1, 3 | One GitHub repo, four backend builds and four running service processes |
-| Data ownership and consistency · Ch. 5 | Separate databases. Auction commits the bid and its outbox event together. |
-| Remote calls, retries and identity · Ch. 6 | Auction calls Item over HTTP. The same bid key is reused after a timeout. The service reads user identity from the JWT. |
-| HTTP APIs · Ch. 7 | The browser submits a bid with POST and reads the auction state with GET. |
-| Events and delivery · Ch. 4, 8 | Auction sends price changes in the background and retries failed deliveries. |
-| Polling and WebSocket · Ch. 9, 10 | Notification pushes changes. The browser reads the latest state and falls back to polling. |
+| Microservices | Each of the four services can start as its own process. |
+| HTTP | POST sends a bid. GET reads the current price and bids. |
+| Retries and idempotency | Retrying with the same key can return the bid already saved. |
+| Transactions and outbox | Auction saves the bid and event together, then sends the event later. |
+| WebSocket and polling | Notification pushes updates. The browser also checks the auction every ten seconds. |
 
 [Programming 5 course material](https://pte-mik.github.io/info/programming-5-en/)
-
-<!-- @note -->
-> Point to one example per row. The strongest example of a trade-off is that a bid can be saved while Notification is offline. The browser may see the update later, once it reconnects or checks Auction again.
 
 ---
 
 <!--@slide Demo-->
-# Demo · Watch a bid appear
+# Demo
 
-1. Sign in as the seller and open a published auction.
-2. Open the same auction as a buyer in a separate browser profile. Place a valid bid.
-3. Look at the seller's screen. The price and bid history update while the page stays open.
+1. Open a published auction as the seller.
+2. Open it in a private window as the buyer and place a bid.
+3. Watch the price and bid history change in the seller's window.
 
-[Open the demo instructions](../../project/README.md#try-live-bidding)
-
-<!-- @note -->
-> Give the auction enough time so it stays open during the demo. Point to the price and bid history in both windows. If there is time, let the auction end so the audience can see the winning bid.
+[Try live bidding](../../project/README.md#try-live-bidding)

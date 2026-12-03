@@ -1,30 +1,30 @@
 # SecondRound
 
-A seller lists a second-hand item and sets a starting price, a minimum raise and an end time. Buyers bid in HUF. When someone places a bid, anyone watching that auction can see the new price without refreshing. The highest accepted bid wins when the auction closes.
+SecondRound is a website for second-hand auctions. Sellers list items and set a starting price and an end time. Buyers bid in HUF and can see the price change without refreshing the page.
 
 ## Run it on a Mac
 
 Install JDK 21 and Python 3. In Finder, open `project/` and double-click [Start.command](Start.command). The script sets up PostgreSQL if needed and opens [localhost:8080](http://localhost:8080). Building PostgreSQL on the first run requires the Apple Command Line Tools. Use [Stop.command](Stop.command) to stop the website and services.
 
-If the old layout is still running, use the new `Stop.command` before starting again. The [setup guide](docs/local-development.md) covers terminal commands, IntelliJ IDEA and reusing the local database.
+For terminal commands and IntelliJ IDEA, see the [setup guide](docs/local-development.md).
 
 ## Try live bidding
 
 1. Create a seller account and choose **Sell an item**. Enter an image URL, set the auction to end a few minutes from now and publish it.
-2. Open the same auction in a separate browser window or profile. Create a buyer account there and place a bid.
-3. Check the seller's window. The price and bid history should update without a page refresh. Wait for the deadline to see the result.
+2. Open the same auction in a private window or another browser profile. Create a buyer account there and place a bid.
+3. Watch the price and bid history change in the seller's window. Wait for the auction to end to see who won.
 
 ## Services
 
 | Folder | Port | What it does |
 | --- | --- | --- |
 | [user-service](user-service/) | 8081 | Creates accounts and issues a login token. |
-| [item-service](item-service/) | 8082 | Saves listings and locks their details once they are attached to an auction. |
+| [item-service](item-service/) | 8082 | Stores listings and freezes them when an auction is created. |
 | [auction-service](auction-service/) | 8083 | Accepts bids, updates prices and closes auctions. |
 | [notification-service](notification-service/) | 8084 | Sends WebSocket updates to viewers of the auction. |
 | [client](client/) | 8080 | Shows listings, auctions and bid history in the browser. |
 
-The four services run separately with Spring Boot. User, Item and Auction each use their own PostgreSQL database. The client is HTML, CSS and JavaScript.
+Each Spring Boot service has its own Maven build and runs on its own port. User, Item and Auction use separate databases on the same local PostgreSQL instance. The client uses HTML, CSS and JavaScript.
 
 ## Weekly progress
 
@@ -42,7 +42,7 @@ Week 1 starts on 8 September 2026. Each row covers Tuesday through Monday. The [
 | 08 | 27 Oct–2 Nov | Autumn break through 30 Oct. | — |
 | 09 | 3–9 Nov | Wrote the auction design and set up the four Spring Boot services and web client. | [Starter version](https://github.com/TFY800/P5project/commit/3909532c4a5835642302ce983f0f990651ecb6fc) |
 | 10 | 10–16 Nov | — | — |
-| 11 | 17–23 Nov | Pushed the working auction flow, including live bids. Moved the application into `project/` and rewrote the project guide. | [Working version](https://github.com/TFY800/P5project/commit/26f1113ac9eeb01b7575c852685160488f185251), [folder change](https://github.com/TFY800/P5project/commit/fbd6209ab6651f0be838e6982a82cd5b8b4564d3) |
+| 11 | 17–23 Nov | Added live bidding, moved the code into `project/` and prepared the presentation. | [Working version](https://github.com/TFY800/P5project/commit/26f1113ac9eeb01b7575c852685160488f185251), [folder change](https://github.com/TFY800/P5project/commit/fbd6209ab6651f0be838e6982a82cd5b8b4564d3), [presentation](../presentation/01-01/README.md) |
 
 ## Project notes
 
