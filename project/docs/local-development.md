@@ -1,16 +1,16 @@
-# 在 Mac 上运行 SecondRound
+# Run SecondRound on a Mac
 
-## 用 Finder 启动
+## Start from Finder
 
-先装 JDK 21 和 Python 3。在 Finder 打开仓库的 `project/`，双击 [Start.command](../Start.command)。脚本会启动本地数据库、按需构建四个服务，然后打开 [localhost:8080](http://localhost:8080)。如果需要从源码编译 PostgreSQL，第一次运行还要安装 Apple Command Line Tools。
+Install JDK 21 and Python 3. Open `project/` in Finder and double-click [Start.command](../Start.command). It starts PostgreSQL, builds the four services if needed and opens [localhost:8080](http://localhost:8080). Install the Apple Command Line Tools if the script needs to build PostgreSQL from source.
 
-双击 [Stop.command](../Stop.command) 可以停掉网页和四个服务。PostgreSQL 会继续运行。如果从旧目录结构更新，先用这个脚本停掉旧进程，再启动新版。
+Double-click [Stop.command](../Stop.command) to stop the website and the four services. PostgreSQL keeps running. If the old project layout is still running, stop it before starting the new version.
 
-数据库、日志和凭据保存在仓库根目录。更新时保留 `.local/`、`.env` 和 `.build-cache/`。其中 `.local/postgres` 是本地数据库，`.env` 保存连接密码等配置。新建账号或拍卖后，下次启动仍能看到这些记录。
+Keep `.local/`, `.env` and `.build-cache/` in the repository root when updating. The database is in `.local/postgres`, and `.env` holds local settings such as database passwords. Accounts and auctions are still there the next time you start the project.
 
-## 在终端运行
+## Run from the terminal
 
-从仓库根目录开始。
+From the repository root:
 
 ```sh
 cd project
@@ -18,7 +18,7 @@ java -version
 python3 --version
 ```
 
-已有 PostgreSQL 时，可以把 `PG_BIN` 指向 PostgreSQL 可执行文件所在的目录。需要本地安装时，运行 `./scripts/bootstrap-postgres.sh`，它会把 PostgreSQL 17.6 装在仓库根目录的 `.build-cache/postgres/`。
+If PostgreSQL is already installed, set `PG_BIN` to its bin directory. Otherwise, run `./scripts/bootstrap-postgres.sh` to install PostgreSQL 17.6 in `.build-cache/postgres/` in the repository root.
 
 ```sh
 python3 scripts/dev.py db-init
@@ -27,25 +27,25 @@ python3 scripts/dev.py start
 python3 scripts/dev.py status
 ```
 
-`db-init` 会在第一次运行时生成本地 `.env`，并为 User、Item 和 Auction 准备三个数据库。脚本会沿用已有的密码和数据。启动后，Flyway 更新表结构，JPA 检查映射。网页用 8080，四个服务用 8081–8084，本地数据库用 55432。
+On the first run, `db-init` creates a local `.env` and sets up three databases for User, Item and Auction. It keeps existing data and passwords. When the services start, Flyway runs the database migrations and JPA checks the mappings. The website uses port 8080, the services use 8081–8084, and PostgreSQL uses 55432.
 
 ```sh
 python3 scripts/dev.py stop
 python3 scripts/dev.py db-stop
 ```
 
-可以用 `python3 scripts/dev.py stop notification` 单独停止通知服务，再用 `python3 scripts/dev.py start notification` 检查网页的重连。脚本默认管理自己启动的进程。
+To test reconnection, run `python3 scripts/dev.py stop notification`, then `python3 scripts/dev.py start notification`. The scripts manage the processes they started.
 
-## 在 IntelliJ IDEA 里打开
+## Open in IntelliJ IDEA
 
-1. 用 **File → Open** 打开仓库的 `project/` 目录，选择 JDK 21。
-2. 在 Maven 工具窗口分别关联四个服务的 `pom.xml`，构建工具选择 Maven Wrapper。
-3. 在终端先运行 `python3 scripts/dev.py db-init`。如果服务由 IDEA 启动，先停掉同端口的脚本进程，再在运行配置里提供对应的环境变量。也可以直接在 IDEA 的终端运行上面的脚本。
-4. 网页通过 [localhost:8080](http://localhost:8080) 打开。用 IDEA 启动后端时，网页仍需要由这个端口提供。
+1. Use **File → Open** to open `project/` and select JDK 21.
+2. In the Maven tool window, link the four service `pom.xml` files and select Maven Wrapper.
+3. Run `python3 scripts/dev.py db-init` in the terminal. If you start a service in IDEA, stop the script-managed process on the same port first and add the environment variables to the run configuration. You can also use the project scripts in the IDEA terminal.
+4. Open [localhost:8080](http://localhost:8080). If you start the backend in IDEA, run `python3 scripts/dev.py start client` to serve the website.
 
-## 配置和排查
+## Configuration and troubleshooting
 
-- [`.env.example`](../.env.example) 是变量格式参考。脚本从仓库根目录读 `.env`；Spring Boot 应用单独运行时，需要从环境取得这些值。真实的 `.env` 留在本机。
-- `JWT_SECRET` 用于登录 token，`INTERNAL_SECRET` 用于服务间的内部 HTTP 请求。User、Item 和 Auction 各用自己的数据库连接变量。
-- 服务启动失败时，先看仓库根目录的 `.local/` 日志和对应端口。构建会停止脚本管理的 Java 服务，构建后要再启动。
-- 页面显示离线时，可以重启 Notification 检查 WebSocket 是否恢复，再用 HTTP 页面确认最终价格。
+- [`.env.example`](../.env.example) lists the available settings. The scripts read `.env` from the repository root. If you start Spring Boot directly, supply those settings through environment variables. Keep your real `.env` on your computer.
+- `JWT_SECRET` is used for login tokens, and `INTERNAL_SECRET` is used for internal HTTP calls. User, Item and Auction have separate database settings.
+- If a service fails to start, check the logs in `.local/` and check its port. The build stops any Java services started by the project scripts. Start them again after the build.
+- If the page says it is offline, check whether it reconnects after restarting Notification. Compare the price on the page with the current price from the Auction HTTP API.

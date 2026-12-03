@@ -52,4 +52,4 @@ Week 1 starts on 8 September 2026. Each row covers Tuesday through Monday. The [
 - [Setup and IntelliJ IDEA](docs/local-development.md)
 - [Tests and recorded results](docs/verification.md)
 - [Design choices](docs/decisions.md) and [code layout](docs/coding-conventions.md)
-- [中文代码导读](docs/code-walkthrough.md)
+- [Code walkthrough](docs/code-walkthrough.md)
