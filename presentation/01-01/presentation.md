@@ -21,7 +21,7 @@ A seller lists an item and sets an end time. Buyers bid in HUF. I'll show how on
 
 The browser runs on port 8080. The services run as separate Spring Boot apps. User, Item and Auction each use their own PostgreSQL database.
 
-[Architecture diagram](../../project/docs/architecture.md)
+[Architecture diagram](../../project/docs/02-architecture.md)
 
 ---
 

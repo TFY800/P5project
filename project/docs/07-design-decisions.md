@@ -1,4 +1,4 @@
-# Why the project works this way
+# 07 Design decisions
 
 ## Why split listings and auctions?
 
@@ -19,3 +19,7 @@ Auction saves the bid and a row for its notification in the same transaction. Th
 ## Which requests need a login?
 
 Reading public auctions and subscribing to their updates are open to visitors. Publishing, editing, bidding and account pages require a valid JWT. The auction service uses a separate internal credential for its calls to Item and Notification. The browser keeps its one-hour token in the current tab. Logging out clears that tab's token.
+
+## Limits of this version
+
+The project runs locally for the course. The auction ends with a winner or an unsold item. Payment, shipping and chat are outside its scope. The browser catches up after a disconnect by reading the latest auction state. Notification keeps active subscriptions in memory, so a browser subscribes again after it reconnects.

@@ -9,5 +9,5 @@ I explain what each service does and show how a bid changes the price in another
 
 - [PowerMD slides](presentation.md)
 - [Run the project and try live bidding](../../project/README.md#try-live-bidding)
-- [Architecture and service interactions](../../project/docs/architecture.md)
+- [Architecture and service interactions](../../project/docs/02-architecture.md)
 - [Programming 5 course material](https://pte-mik.github.io/info/programming-5-en/)

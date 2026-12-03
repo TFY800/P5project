@@ -49,7 +49,7 @@ def main():
             raise SystemExit('PostgreSQL was not found at PG_BIN. Check the path in your local .env file.')
         for tool in ['cc', 'make', 'curl', 'shasum']:
             if not shutil.which(tool):
-                raise SystemExit('To set up PostgreSQL, install ' + tool + '. See docs/local-development.md.')
+                raise SystemExit('To set up PostgreSQL, install ' + tool + '. See docs/06-running-and-testing.md.')
         print('First run: downloading and building PostgreSQL in this checkout. This may take a few minutes.', flush=True)
         subprocess.run([str(dev.ROOT / 'scripts/bootstrap-postgres.sh')], check=True)
 

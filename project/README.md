@@ -6,7 +6,7 @@ SecondRound is a website for second-hand auctions. Sellers list items and set a 
 
 Install JDK 21 and Python 3. In Finder, open `project/` and double-click [Start.command](Start.command). The script sets up PostgreSQL if needed and opens [localhost:8080](http://localhost:8080). Building PostgreSQL on the first run requires the Apple Command Line Tools. Use [Stop.command](Stop.command) to stop the website and services.
 
-For terminal commands and IntelliJ IDEA, see the [setup guide](docs/local-development.md).
+For terminal commands and IntelliJ IDEA, see the [setup guide](docs/06-running-and-testing.md).
 
 ## Try live bidding
 
@@ -46,10 +46,4 @@ Week 1 starts on 8 September 2026. Each row covers Tuesday through Monday. The [
 
 ## Additional documents
 
-- [What the site covers](docs/project-description.md)
-- [Architecture and Mermaid diagrams](docs/architecture.md)
-- [HTTP and WebSocket messages](docs/communication.md)
-- [Setup and IntelliJ IDEA](docs/local-development.md)
-- [Tests and recorded results](docs/verification.md)
-- [Design choices](docs/decisions.md) and [code layout](docs/coding-conventions.md)
-- [Code walkthrough](docs/code-walkthrough.md)
+[Documentation index](docs/README.md)

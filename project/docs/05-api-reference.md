@@ -1,65 +1,8 @@
-# Communication
+# 05 API reference
 
-| Communication | Example in SecondRound |
-| --- | --- |
-| HTTP request and response | The browser sends a bid and waits for Auction to check it. Auction calls Item over HTTP to freeze a listing before making the auction active. |
-| Background event delivery | Auction saves an event in its outbox with the bid. A background job sends it to Notification over HTTP after the bid commits. |
-| WebSocket push | Notification tells the browsers watching that auction that it changed. Each browser reads the latest price and bids from Auction. |
+Use the service's port in the URL. For example, `GET http://localhost:8083/api/auctions` lists auctions.
 
-HTTP bodies and WebSocket messages use JSON. IDs are UUIDs, timestamps use UTC ISO 8601, and bids are whole HUF from 1 to 10¹². Requests that require login send `Authorization: Bearer <token>`.
-
-## Publish an auction
-
-The browser first posts the listing to Item. Then it sends the returned item ID to Auction.
-
-```mermaid
-sequenceDiagram
-    participant B as Seller browser
-    participant A as Auction
-    participant I as Item
-    B->>A: POST /api/auctions
-    A->>A: Save PREPARING auction
-    A->>I: POST /internal/items/{id}/freeze
-    I-->>A: Confirm freeze and return item details
-    A->>A: Save item details and activate auction
-    A-->>B: 202 with auction details
-```
-
-If the freeze call times out, the auction stays `PREPARING`. Item may already have frozen the listing, so Auction retries with the same auction ID. See [the auction states](architecture.md#creation-workflow).
-
-## Place a bid and update the page
-
-The watching browser subscribes before the bid in this example. Auction locks the auction row before checking the bid. It saves the bid, updates the price and writes the outbox event in one database transaction.
-
-```mermaid
-sequenceDiagram
-    participant B as Buyer browser
-    participant A as Auction
-    participant N as Notification
-    participant V as Watching browser
-    V->>N: Subscribe to the auction
-    N-->>V: Confirm subscription
-    V->>A: GET current auction details
-    A-->>V: Return current price and bids
-    B->>A: POST /api/auctions/{id}/bids
-    A->>A: Commit bid, price and outbox event
-    A-->>B: 201 with the accepted bid
-    Note over A,N: A background job sends the committed event
-    A->>N: POST /internal/events
-    N-->>V: Send WebSocket update
-    V->>A: GET latest auction details
-    A-->>V: Return current price and bids
-```
-
-## What happens when something goes wrong?
-
-| What happened | How the app handles it |
-| --- | --- |
-| The browser timed out while posting a bid. | It can retry with the same key and amount. If Auction already saved that bid, it returns the saved result. |
-| Notification was offline when a bid was saved. | The bid still succeeds. The outbox job keeps the event pending and tries again later. If Auction loses the response after Notification received the event, a retry can send the event again. |
-| A viewer lost the WebSocket connection. | The browser subscribes again and reads the latest auction details over HTTP. It ignores old or repeated events and also checks over HTTP every ten seconds. |
-
-See the [reconnect and delivery tests](verification.md).
+HTTP bodies and WebSocket messages use JSON. IDs are UUIDs, timestamps use UTC ISO 8601, and bid amounts are whole HUF from 1 to 10¹². Requests marked **Login** send `Authorization: Bearer <token>`. Internal calls use `X-Internal-Key`.
 
 ## HTTP API
 
@@ -102,13 +45,13 @@ Connect to `ws://localhost:8084/ws` with browser origin `http://localhost:8080`.
 The browser subscribes with this message.
 
 ```json
-{"action":"subscribe","auctionId":"a-valid-auction-uuid"}
+{"action":"subscribe","auctionId":"dc4c5875-2b64-44e3-af0c-608a0e23dbb3"}
 ```
 
 Notification confirms the subscription.
 
 ```json
-{"type":"subscribed","auctionId":"a-valid-auction-uuid"}
+{"type":"subscribed","auctionId":"dc4c5875-2b64-44e3-af0c-608a0e23dbb3"}
 ```
 
 Unsubscribe uses `action: "unsubscribe"`. Invalid messages close the connection. Server WebSocket ping frames run every 20 seconds; missing pongs for 60 seconds remove the connection. Browsers answer protocol pings automatically.
