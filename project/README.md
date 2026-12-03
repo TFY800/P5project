@@ -44,7 +44,7 @@ Week 1 starts on 8 September 2026. Each row covers Tuesday through Monday. The [
 | 10 | 10–16 Nov | — | — |
 | 11 | 17–23 Nov | Added live bidding, moved the code into `project/` and prepared the presentation. | [Working version](https://github.com/TFY800/P5project/commit/26f1113ac9eeb01b7575c852685160488f185251), [folder change](https://github.com/TFY800/P5project/commit/fbd6209ab6651f0be838e6982a82cd5b8b4564d3), [presentation](../presentation/01-01/README.md) |
 
-## Project notes
+## Additional documents
 
 - [What the site covers](docs/project-description.md)
 - [Architecture and Mermaid diagrams](docs/architecture.md)
