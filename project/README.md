@@ -46,4 +46,4 @@ Week 1 starts on 8 September 2026. Each row covers Tuesday through Monday. The [
 
 ## Additional documents
 
-[Documentation index](docs/README.md)
+[Documentation index](../README.md#documentation)

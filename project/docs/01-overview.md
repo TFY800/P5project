@@ -13,7 +13,7 @@ The first bid must reach the starting price. Each later bid must reach the curre
 | At least four services | User handles accounts, Item handles listings, Auction handles bids, and Notification sends updates. Each service runs on its own port. |
 | One client | The browser client lists auctions and lets people publish items and place bids. |
 | Real-time communication | Notification pushes a WebSocket message when the auction changes. The page then reads the latest price and history. |
-| Markdown descriptions and Mermaid diagrams | The project documents are in [this folder](README.md). See the [service diagram](02-architecture.md) and [request flows](03-communication.md). |
+| Markdown descriptions and Mermaid diagrams | The [documentation index](../../README.md#documentation) lists every chapter. See the [service diagram](02-architecture.md) and [request flows](03-communication.md). |
 
 ## What is outside the project
 
