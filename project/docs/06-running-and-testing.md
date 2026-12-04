@@ -1,24 +1,10 @@
 # 06 Running and testing
 
-## Start from Finder
+## Start and check the app
 
-Install JDK 21 and Python 3. Open `project/` in Finder and double-click [Start.command](../Start.command). It starts PostgreSQL, builds the four services if needed and opens [localhost:8080](http://localhost:8080). Install the Apple Command Line Tools if the script needs to build PostgreSQL from source.
+For the Finder setup on macOS, follow the [Quick start](../../README.md#quick-start-on-macos). To start from a terminal, install JDK 21 and Python 3 and open `project/`.
 
-Double-click [Stop.command](../Stop.command) to stop the website and the four services. PostgreSQL keeps running. If the old project layout is still running, stop it before starting the new version.
-
-Keep `.local/`, `.env` and `.build-cache/` in the repository root when updating. The database is in `.local/postgres`, and `.env` holds local settings such as database passwords. Accounts and auctions are still there the next time you start the project.
-
-## Run from the terminal
-
-From the repository root:
-
-```sh
-cd project
-java -version
-python3 --version
-```
-
-If PostgreSQL is already installed, set `PG_BIN` to its bin directory. Otherwise, run `./scripts/bootstrap-postgres.sh` to install PostgreSQL 17.6 in `.build-cache/postgres/` in the repository root.
+If PostgreSQL is already installed, set `PG_BIN` to its `bin` directory. Otherwise, run `./scripts/bootstrap-postgres.sh` to install the local copy. Then run:
 
 ```sh
 python3 scripts/dev.py db-init
@@ -27,50 +13,78 @@ python3 scripts/dev.py start
 python3 scripts/dev.py status
 ```
 
-On the first run, `db-init` creates a local `.env` and sets up three databases for User, Item and Auction. It keeps existing data and passwords. When the services start, Flyway runs the database migrations and JPA checks the mappings. The website uses port 8080, the services use 8081–8084, and PostgreSQL uses 55432.
+Open [localhost:8080](http://localhost:8080). `status` lists the processes managed by the script. Each Java service also exposes `/api/health`. For example, check Auction with `curl -fsS http://localhost:8083/api/health`.
 
-```sh
-python3 scripts/dev.py stop
-python3 scripts/dev.py db-stop
-```
-
-To test reconnection, run `python3 scripts/dev.py stop notification`, then `python3 scripts/dev.py start notification`. The scripts manage the processes they started.
+`Stop.command` or `python3 scripts/dev.py stop` stops the website and the four services. To stop the local PostgreSQL instance as well, run `python3 scripts/dev.py db-stop`. Keep `.local/` and `.env` in the repository root to retain local data and settings.
 
 ## Open in IntelliJ IDEA
 
-1. Use **File → Open** to open `project/` and select JDK 21.
-2. In the Maven tool window, link the four service `pom.xml` files and select Maven Wrapper.
-3. Run `python3 scripts/dev.py db-init` in the terminal. If you start a service in IDEA, stop the script-managed process on the same port first and add the environment variables to the run configuration. You can also use the project scripts in the IDEA terminal.
-4. Open [localhost:8080](http://localhost:8080). If you start the backend in IDEA, run `python3 scripts/dev.py start client` to serve the website.
+Open `project/`, select JDK 21 and link the four service `pom.xml` files with Maven Wrapper. Initialize the database with `python3 scripts/dev.py db-init`. If you start a service in IDEA, stop the script-managed instance on the same port first and supply the environment variables from `.env` in the run configuration. Start the website with `python3 scripts/dev.py start client`. [Environment variable reference](../.env.example)
 
-## Configuration and troubleshooting
+## Troubleshooting
 
-- [`.env.example`](../.env.example) lists the available settings. The scripts read `.env` from the repository root. If you start Spring Boot directly, supply those settings through environment variables. Keep your real `.env` on your computer.
-- `JWT_SECRET` is used for login tokens, and `INTERNAL_SECRET` is used for internal HTTP calls. User, Item and Auction have separate database settings.
-- If a service fails to start, check the logs in `.local/` and check its port. The build stops any Java services started by the project scripts. Start them again after the build.
-- If the page says it is offline, check whether it reconnects after restarting Notification. Compare the price on the page with the current price from the Auction HTTP API.
+| Symptom | What to check | What to do |
+| --- | --- | --- |
+| The script reports that `8080` is occupied | Run `lsof -nP -iTCP:8080 -sTCP:LISTEN` on macOS to identify the process. Use the reported port for service or database conflicts. | If an earlier SecondRound instance is using the port, stop it from that checkout and try again. |
+| A Java service exits during startup | Check `.local/user.log`, `.local/item.log`, `.local/auction.log` or `.local/notification.log` in the repository root. | Check the first error in the log. If it reports a database connection problem, confirm that `db-init` succeeded and the service has the settings from `.env`. |
+| PostgreSQL fails to initialize or start | Check `.local/initdb.log` or `.local/postgres.log`. The project database uses port `55432`. | Check `PG_BIN` and whether another process is already listening on `55432`. |
+| The page loads but live updates show as offline | Check `python3 scripts/dev.py status` and `.local/notification.log`. Notification uses port `8084`. | If Notification has stopped, run `python3 scripts/dev.py start notification`. Keep the auction page open and watch it reconnect. |
 
 ## Run the tests
 
-Start the app using the steps above. From `project/`, run:
+Start the app with the project scripts before running the integration suite. It creates test accounts and listings and restarts services during recovery checks. The JavaScript test needs Node and has no npm dependencies.
 
 ```sh
 python3 tests/integration.py -v
 node tests/live.test.mjs
 ```
 
-The Python suite exercises the running services with HTTP, WebSocket and PostgreSQL. It creates test listings and accounts and restarts services during the recovery checks. Start the app using the scripts for this suite. The JavaScript test needs Node and has no npm dependencies. Maven `verify` builds the services separately.
+| Test | What should happen |
+| --- | --- |
+| [Authentication and database isolation](../tests/integration.py#L144) | Duplicate emails and invalid tokens are rejected. Service database credentials only grant access to their own database. |
+| [Item ownership and freezing](../tests/integration.py#L178) | The seller can edit an item before publication. Once it is frozen for an auction, editing is rejected. |
+| [Auction creation and recovery](../tests/integration.py#L201) | An auction saved while Item is offline becomes active after Item returns. |
+| [Bid rules and retries](../tests/integration.py#L220) | Invalid bids are rejected. Retrying the same valid bid returns the original bid ID. |
+| [Concurrent bids](../tests/integration.py#L242) | Accepted prices rise in version order. Concurrent retries with the same key save one bid. |
+| [Auction expiry and restart](../tests/integration.py#L262) | After Auction restarts, expired auctions close with a winner or as unsold. |
+| [WebSocket delivery and recovery](../tests/integration.py#L279) | Subscribers receive events for their auction. If a bid is accepted during an outage, its event is delivered after Notification restarts. |
+| [Bid waiting past the deadline](../tests/integration.py#L318) | A new bid that acquires the database lock after the deadline is rejected. |
+| [Browser reconnect and duplicate events](../tests/live.test.mjs) | The browser catches up after reconnecting and keeps the latest state when old or duplicate events arrive. |
 
 ## Recorded results
 
-The earlier local run on macOS with JDK 21 and PostgreSQL 17.6 passed eight integration tests. The suite covered registration and login, item ownership, auction creation after a restart, bid rules, concurrent bids, auction expiry, notification recovery and a bid held by a database lock until after the deadline.
-
-The JavaScript test checks what happens when a message arrives during an HTTP read, when messages arrive twice or out of order, and when the WebSocket reconnects. The price on the page should stay at the newest version it has read.
-
-In the two-tab browser test, a buyer bid 2,500 and then 3,000 HUF. The seller's tab showed 3,000 HUF and two bids without a refresh. With Notification stopped, a 3,500 HUF bid was still accepted. After Notification restarted, the seller's tab reconnected and showed 3,500 HUF and three bids. The price and bid history were still there after the local database and services restarted.
-
-The earlier browser test used a 662 px-wide viewport. A separate phone or Safari/Firefox run remains to be checked.
+The recorded macOS run used JDK 21 and PostgreSQL 17.6 and passed all eight integration tests.
 
 ## Repeat the demo
 
-Follow [Try live bidding](../README.md#try-live-bidding). For the reconnect case, stop Notification with `python3 scripts/dev.py stop notification`, place a bid and start it again with `python3 scripts/dev.py start notification`. Watch the seller's tab reconnect and show the accepted bid. For expiry, let one auction end with a bid and another end without any bids.
+### Recover from a Notification outage
+
+Follow the [live bidding demo](../../README.md#try-live-bidding) to open the same active auction in a seller window and a buyer window. Keep both windows open.
+
+1. From `project/`, run `python3 scripts/dev.py stop notification`.
+2. Place a valid bid in the buyer window. The bid should be accepted.
+3. Run `python3 scripts/dev.py start notification`. The seller window should reconnect and show the latest price and bid history. It may show the price sooner through its periodic HTTP check.
+
+```mermaid
+sequenceDiagram
+    participant B as Buyer window
+    participant A as Auction service
+    participant N as Notification service
+    participant S as Seller window
+
+    Note over A,N: Notification is offline
+    B->>A: Place a valid bid
+    A->>A: Save the bid and pending event
+    A-->>B: Bid accepted
+    opt Periodic HTTP check runs during the outage
+        S->>A: Request latest auction state
+        A-->>S: Return the current price
+    end
+    Note over N: Notification restarts
+    S->>N: Reconnect and subscribe
+    N-->>S: Confirm subscription
+    S->>A: Request latest auction state
+    A-->>S: Return current price and bid history
+```
+
+In the recorded two-window demo, the seller saw bids of 2,500 and 3,000 HUF. A bid of 3,500 HUF was accepted while Notification was stopped. After it restarted, the seller window reconnected and showed 3,500 HUF and all three bids.
