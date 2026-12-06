@@ -27,16 +27,39 @@ flowchart TD
     A -->|"HTTP · send the bid event"| N
 ```
 
-## Quick start on macOS
+## Quick start
 
-1. Install JDK 21 and Python 3.
-2. Open `project/` in Finder and double-click [Start.command](project/Start.command).
-3. Open [localhost:8080](http://localhost:8080).
+Install JDK 21, Python 3 and the PostgreSQL server tools. Use a terminal on
+macOS or Linux. On Windows, use a WSL terminal. If the PostgreSQL tools are
+outside your `PATH`, set `PG_BIN` to their `bin` directory. See
+[Running and testing](project/docs/06-running-and-testing.md) for database
+setup and troubleshooting.
 
-The script starts PostgreSQL, the four services and the website. The first run
-can take a few minutes. If PostgreSQL needs to be built from source, install
-the Apple Command Line Tools first. Double-click [Stop.command](project/Stop.command)
-to stop the website and services.
+From the repository root, run:
+
+```sh
+cd project
+python3 scripts/dev.py db-init
+python3 scripts/dev.py build
+python3 scripts/dev.py start
+```
+
+Open the browser application at [localhost:8080](http://localhost:8080/).
+From `project/`, run `python3 scripts/dev.py stop` to stop the app.
+
+On macOS, you can also open `project/` in Finder and double-click
+[Start.command](project/Start.command) or [Stop.command](project/Stop.command).
+If the launcher builds PostgreSQL from source, install the Apple Command Line Tools first.
+
+## Local URLs
+
+| URL | What it is |
+| --- | --- |
+| [localhost:8080](http://localhost:8080/) | Browser application |
+| [localhost:8081/api/health](http://localhost:8081/api/health) | User service health check |
+| [localhost:8082/api/health](http://localhost:8082/api/health) | Item service health check |
+| [localhost:8083/api/health](http://localhost:8083/api/health) | Auction service health check |
+| [localhost:8084/api/health](http://localhost:8084/api/health) | Notification service health check |
 
 ## Try live bidding
 

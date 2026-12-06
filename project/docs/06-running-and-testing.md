@@ -2,7 +2,7 @@
 
 ## Start and check the app
 
-For the Finder setup on macOS, follow the [Quick start](../../README.md#quick-start-on-macos). To start from a terminal, install JDK 21 and Python 3 and open `project/`.
+For the Finder setup on macOS, follow the [Quick start](../../README.md#quick-start). To start from a terminal, install JDK 21 and Python 3 and open `project/`.
 
 If PostgreSQL is already installed, set `PG_BIN` to its `bin` directory. Otherwise, run `./scripts/bootstrap-postgres.sh` to install the local copy. Then run:
 
